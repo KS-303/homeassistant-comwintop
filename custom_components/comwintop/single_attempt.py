@@ -14,7 +14,7 @@ from tmodbus.pdu import WriteSingleCoilPDU
 from tmodbus.transport.async_rtu import AsyncRtuTransport
 from tmodbus.transport.async_smart import AsyncSmartTransport
 
-SUPPORTED = {"modbus-connection": "4.12.7", "tmodbus": "1.1.0"}
+SUPPORTED = {"modbus-connection": "4.12.8", "tmodbus": "1.1.0"}
 
 
 class SingleAttemptUnavailable(RuntimeError):

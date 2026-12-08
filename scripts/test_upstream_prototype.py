@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = (
     ("tmodbus", "1.1.0", "tmodbus-1.1.0-no-retry.patch"),
-    ("modbus_connection", "4.12.7", "modbus-connection-4.12.7-no-retry.patch"),
+    ("modbus_connection", "4.12.8", "modbus-connection-4.12.8-no-retry.patch"),
 )
 
 
