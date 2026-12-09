@@ -229,3 +229,57 @@ async def test_upstream_busy_retry_hazard_is_blocked_in_beta(sim):
         assert HARDWARE_VALIDATED_WRITES == frozenset({("mb_307d_ii_s", "rtu_tcp", "fc05")})
     finally:
         await c.close()
+
+
+async def test_private_fc05_once_matches_ha_2026_12_rtu_backend():
+    """Exercise the exact private RTU/TCP boundary used by relay writes."""
+    from importlib.metadata import version
+
+    from custom_components.comwintop.single_attempt import SUPPORTED, fc05_once
+
+    assert version("modbus-connection") == "4.12.8"
+    assert SUPPORTED["modbus-connection"] == "4.12.8"
+
+    s = await Simulator("rtu").start()
+    c = ModbusConnection(
+        ModbusSerialParams(device=f"socket://127.0.0.1:{s.port}", baudrate=9600), timeout=0.1
+    )
+    try:
+        unit = c.for_unit(2)
+        assert await unit.read_coils(0, 1) == [False]
+        s.trace.clear()
+
+        assert await fc05_once(unit, 0, True, lambda: None) is True
+        assert [request for request in s.trace if request[1] == 5] == [(2, 5, 0, 0xFF00)]
+
+        s.trace.clear()
+        assert await unit.read_coils(0, 1) == [True]
+    finally:
+        await c.close()
+        await s.close()
+
+
+async def test_private_fc05_once_never_retries_busy_on_4_12_8():
+    """A Busy reply may mean the relay changed; never repeat that FC05."""
+    from tmodbus.exceptions import ServerDeviceBusyError
+
+    from custom_components.comwintop.single_attempt import fc05_once
+
+    s = await Simulator("rtu").start()
+    c = ModbusConnection(
+        ModbusSerialParams(device=f"socket://127.0.0.1:{s.port}", baudrate=9600), timeout=0.1
+    )
+    try:
+        unit = c.for_unit(2)
+        assert await unit.read_coils(0, 1) == [False]
+        s.trace.clear()
+        s.fault = "busy"
+
+        with pytest.raises(ServerDeviceBusyError):
+            await fc05_once(unit, 0, True, lambda: None)
+        await asyncio.sleep(0.05)
+
+        assert [request for request in s.trace if request[1] == 5] == [(2, 5, 0, 0xFF00)]
+    finally:
+        await c.close()
+        await s.close()
